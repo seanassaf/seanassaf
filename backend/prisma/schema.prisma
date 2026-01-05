@@ -1,0 +1,134 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  googleId      String   @unique
+  email         String   @unique
+  name          String
+  profilePicture String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  wallet        Wallet?
+  contacts      Contact[]
+  transactions  Transaction[]
+  bulkPayments  BulkPayment[]
+}
+
+model Wallet {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  address         String   @unique
+  encryptedPrivateKey String
+  balance         String   @default("0")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Contact {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  address   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, address])
+  @@index([userId])
+}
+
+model Transaction {
+  id              String   @id @default(uuid())
+  userId          String
+  fromAddress     String
+  toAddress       String
+  amount          String
+  tokenAddress    String?
+  txHash          String?
+  status          TransactionStatus @default(PENDING)
+  type            TransactionType
+  contactName     String?
+  bulkPaymentId   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bulkPayment     BulkPayment? @relation(fields: [bulkPaymentId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([txHash])
+  @@index([bulkPaymentId])
+}
+
+model BulkPayment {
+  id          String   @id @default(uuid())
+  userId      String
+  fileName    String
+  totalAmount String
+  status      BulkPaymentStatus @default(DRAFT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  executedAt  DateTime?
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  items       BulkPaymentItem[]
+
+  @@index([userId])
+}
+
+model BulkPaymentItem {
+  id            String   @id @default(uuid())
+  bulkPaymentId String
+  address       String
+  amount        String
+  status        BulkItemStatus @default(PENDING)
+  order         Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  bulkPayment   BulkPayment @relation(fields: [bulkPaymentId], references: [id], onDelete: Cascade)
+
+  @@index([bulkPaymentId])
+}
+
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum TransactionType {
+  SEND
+  RECEIVE
+  BULK
+}
+
+enum BulkPaymentStatus {
+  DRAFT
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum BulkItemStatus {
+  PENDING
+  REMOVED
+  MODIFIED
+  COMPLETED
+  FAILED
+}
